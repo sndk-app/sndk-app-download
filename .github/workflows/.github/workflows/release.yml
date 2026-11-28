@@ -1,0 +1,27 @@
+name: Publish SNDK download
+on:
+  push:
+    paths: ['.github/workflows/release.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and publish signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          python3 - <<'PY'
+          import pathlib
+          parts=sorted(pathlib.Path('.').glob('*-apk.part*'),key=lambda p:p.name.split('apk.part')[1])
+          assert len(parts)==10, len(parts)
+          with open('SNDK.apk','wb') as out:
+            for part in parts: out.write(part.read_bytes())
+          PY
+          echo '123e10108a027bd3ba97f11411db2d80ee53c5c64a95e45fc272d3b25c78fa3e  SNDK.apk' | sha256sum -c -
+          test "$(stat -c%s SNDK.apk)" = 95548819
+          gh release create v144 SNDK.apk --title 'SNDK app download' --notes '' --latest
